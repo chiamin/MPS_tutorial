@@ -1,0 +1,18 @@
+# Internal docs — not part of the published tutorial
+SYLLABUS.md
+CLAUDE.md
+
+# Jupyter / Python scratch
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+
+# Original numpy versions kept locally as reference
+*_numpy.ipynb
+*_numpy.py
+
+# Built sysimages (large; users build their own)
+*.so
+
+# Julia env files (the tutorial deliberately pins nothing)
+Manifest.toml
