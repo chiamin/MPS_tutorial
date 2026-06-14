@@ -11,6 +11,9 @@ __pycache__/
 *_numpy.ipynb
 *_numpy.py
 
+# Notebook build scripts — local source-of-truth tools, not published with the notebooks
+build_ch*.py
+
 # Built sysimages (large; users build their own)
 *.so
 

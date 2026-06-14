@@ -1,7 +1,7 @@
 # precompile_workload.jl
 #
-# Exercises the operations the tutorial notebooks use most, so PackageCompiler traces and
-# bakes them into the sysimage. Self-contained: only public numeric packages, no MPSCore.
+# Exercises the operations the tutorial notebooks and tests use, so PackageCompiler traces
+# and bakes them into the sysimage. Uses only the public numeric packages the tutorial needs.
 #
 # It is just a script: any error here aborts the build, which is what we want.
 
@@ -22,6 +22,17 @@ let
     # an MPS-style contraction (env update) over rank-3 tensors
     env = ones(1, 1); K = rand(1, 2, 3)
     @tensor e2[dn, up] := env[x, y] * K[x, i, dn] * conj(K)[y, i, up]
+
+    # The exact @tensor index patterns the canonical-form / MPS code uses (Chapters 4, 5):
+    # each distinct pattern + eltype is JIT-compiled on first use, so trace them all here.
+    R = rand(2, 2, 3); G = rand(3, 3); Gi = rand(3, 3)
+    L = rand(3, 2, 2); X = rand(3, 3)
+    @tensor left_new[l, i, x]  := R[l, i, y] * X[y, x]          # absorb matrix on the right bond
+    @tensor right_new[x, i, r] := X[x, y] * L[y, i, r]          # absorb matrix on the left bond
+    @tensor At[l, i, r]        := R[l, i, x] * G[x, r]          # gauge on the right
+    @tensor Apt[l, i, r]       := Gi[l, x] * L[x, i, r]         # gauge on the left
+    @tensor before[l, i, j, r] := R[l, i, x] * L[x, j, r]       # two rank-3 -> rank-4
+    @tensor LtL[a, b]          := conj(R)[l, i, a] * R[l, i, b]  # left-orthonormality check
 end
 
 # --- SVD / QR / eigen, real and complex (Chapters 2, 3, 4) ---

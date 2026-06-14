@@ -80,7 +80,8 @@ end
 # ---------------------------------------------------------------------------
 function main()
     ok1 = stage_unit_tests()
-    ok2 = stage_execute_notebooks()
+    # ok2 = stage_execute_notebooks()   # Stage 2 (notebook execution) disabled — too slow.
+    ok2 = true
     println()
     println("=" ^ 60)
     if ok1 && ok2

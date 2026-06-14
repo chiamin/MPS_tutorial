@@ -142,6 +142,24 @@ function MPS_to_tensor(mps)
     return res
 end
 
+# Chapter 5 — entanglement: reduced density matrix, entropy, Schmidt via canonical MPS.
+function reduced_density_matrix(psi_vec, dA, dB)
+    M = reshape(psi_vec, dA, dB)
+    return M * M'
+end
+function entropy(lambda; tol = 1e-15)
+    p = filter(x -> x > tol, real(lambda))
+    return -sum(p .* log.(p))
+end
+function entanglement_entropy(mps, ell)
+    mps = deepcopy(mps)
+    oc  = orthogonalize_MPS!(mps)
+    oc  = move_center!(mps, oc, ell)
+    _, S, _, _ = svd_split(mps[ell], 2; absorb = "none")
+    return entropy(abs2.(S))
+end
+product_mps(vectors) = [reshape(v ./ norm(v), 1, length(v), 1) for v in vectors]
+
 # ===========================================================================
 # Chapter 1 — tensors, contraction, reshape, permute
 # ===========================================================================
@@ -331,5 +349,85 @@ end
         psi2 = deepcopy(psi); oc2 = move_center!(psi2, oc, 5)
         @test mps_norm(psi2) ≈ 1
         @test inner(psi, psi2) ≈ 1
+    end
+end
+
+# ===========================================================================
+# Chapter 5 — entanglement & bond dimension
+# ===========================================================================
+@testset "ch5" begin
+    # Two spins. A product state is separable (rank 1, ρ_A pure, S_A=0); the singlet is
+    # maximally entangled (rank 2, ρ_A = I/2, S_A=log2); a doubly-superposed product is still
+    # separable (rank 1, S_A=0) despite being a superposition of all four basis states.
+    let up = [1.0, 0.0], down = [0.0, 1.0]
+        product = kron(up, up)
+        singlet = (kron(up, down) - kron(down, up)) / sqrt(2)
+        super   = kron(up + down, up + down) / 2
+        rp = reduced_density_matrix(product, 2, 2)
+        rs = reduced_density_matrix(singlet, 2, 2)
+        ru = reduced_density_matrix(super, 2, 2)
+        @test sort(real(eigvals(Hermitian(rp))); rev=true) ≈ [1.0, 0.0]
+        @test sort(real(eigvals(Hermitian(rs))); rev=true) ≈ [0.5, 0.5]
+        @test sort(real(eigvals(Hermitian(ru))); rev=true) ≈ [1.0, 0.0]
+        @test isapprox(entropy(eigvals(Hermitian(rp))), 0.0; atol=1e-12)
+        @test entropy(eigvals(Hermitian(rs))) ≈ log(2)
+        @test isapprox(entropy(eigvals(Hermitian(ru))), 0.0; atol=1e-12)
+    end
+
+    # Schmidt values are the singular values of the (A|B)-reshaped state; sum of
+    # squares = 1 for a normalized state.
+    let N = 6, d = 2, ell = 3
+        psi = randn(d^N); psi ./= norm(psi)
+        xi = svd(reshape(psi, d^ell, d^(N - ell))).S
+        @test sum(abs2, xi) ≈ 1
+        @test count(>(1e-12), xi) <= min(d^ell, d^(N - ell))
+    end
+
+    # Eigenvalues of ρ_A equal the squared Schmidt values:  λ_i = ξ_i².
+    let N = 6, d = 2, ell = 3
+        psi = randn(d^N); psi ./= norm(psi)
+        dA, dB = d^ell, d^(N - ell)
+        xi = svd(reshape(psi, dA, dB)).S
+        lamA = sort(real(eigvals(Hermitian(reduced_density_matrix(psi, dA, dB)))); rev=true)
+        @test lamA ≈ sort(abs2.(xi); rev=true)
+    end
+
+    # ρ_A and ρ_B share the same nonzero spectrum.
+    let N = 6, d = 2, ell = 2
+        psi = randn(d^N); psi ./= norm(psi)
+        dA, dB = d^ell, d^(N - ell)
+        M = reshape(psi, dA, dB)
+        lamA = sort(real(eigvals(Hermitian(M * M'))); rev=true)
+        lamB = sort(real(eigvals(Hermitian(M' * M))); rev=true)
+        nz(x) = filter(>(1e-12), x)
+        @test nz(lamA) ≈ nz(lamB)
+    end
+
+    # A product state has bond dimension 1 and zero entanglement at every cut.
+    let ps = product_mps([randn(2) for _ in 1:6])
+        @test bond_dims(ps) == ones(Int, 7)
+        for ell in 1:5
+            @test isapprox(entanglement_entropy(ps, ell), 0.0; atol=1e-10)
+        end
+    end
+
+    # MPS canonical-form entropy matches the state-vector Schmidt entropy.
+    let N = 6, d = 2, ell = 3
+        psi = random_mps(Float64, N, d, 4)
+        oc = orthogonalize_MPS!(psi); normalize_center!(psi, oc)
+        S_mps = entanglement_entropy(psi, ell)
+        vec = reshape(MPS_to_tensor(psi), d^N)
+        xi = svd(reshape(vec, d^ell, d^(N - ell))).S
+        @test S_mps ≈ entropy(abs2.(xi))
+    end
+
+    # The entanglement entropy is bounded by log of the cut's Schmidt rank (≤ log D).
+    let N = 8, d = 2
+        psi = random_mps(Float64, N, d, 4)
+        oc = orthogonalize_MPS!(psi); normalize_center!(psi, oc)
+        for ell in 1:N-1
+            D_bond = bond_dims(psi)[ell + 1]
+            @test entanglement_entropy(psi, ell) <= log(D_bond) + 1e-10
+        end
     end
 end
