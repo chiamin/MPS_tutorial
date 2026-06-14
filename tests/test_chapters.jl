@@ -350,6 +350,26 @@ end
         @test mps_norm(psi2) ≈ 1
         @test inner(psi, psi2) ≈ 1
     end
+
+    # Single-site expectation: with the center on site j, contracting only the center
+    # tensor through O gives the same value as contracting the whole ladder.
+    let psi = random_mps(Float64, 8, 2, 4)
+        oc = orthogonalize_MPS!(psi); normalize_center!(psi, oc)
+        oc = move_center!(psi, oc, 5)
+        O = [0.5 0.0; 0.0 -0.5]
+        @tensor center_val[] := conj(psi[5])[l, ip, r] * O[ip, i] * psi[5][l, i, r]
+        env = ones(ComplexF64, 1, 1)
+        for k in 1:length(psi)
+            A = psi[k]
+            if k == 5
+                @tensor e2[dn, up] := env[x, y] * A[x, i, dn] * O[ip, i] * conj(A)[y, ip, up]
+            else
+                @tensor e2[dn, up] := env[x, y] * A[x, i, dn] * conj(A)[y, i, up]
+            end
+            env = e2
+        end
+        @test only(center_val) ≈ only(env)
+    end
 end
 
 # ===========================================================================

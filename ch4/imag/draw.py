@@ -63,6 +63,20 @@ def diamond(ax, x, y, s=0.34, fc=LBLUE, ec=BLUE, label=None):
     if label:
         ax.text(x, y - s - 0.20, label, fontsize=14, ha="center", va="top")
 
+def square(ax, x, y, s=0.30, fc="white", ec=BLUE, label=None):
+    """A square node (used for a local operator)."""
+    ax.add_patch(plt.Rectangle((x - s, y - s), 2 * s, 2 * s,
+                 fill=True, fc=fc, ec=ec, lw=LW, zorder=Z_NODE))
+    if label:
+        ax.text(x, y, label, fontsize=13, ha="center", va="center")
+
+def op_circle(ax, x, y, r=0.28, label=None):
+    """A local operator: a circle in a distinct colour (orange), label centred."""
+    ax.add_patch(plt.Circle((x, y), r, fill=True, fc=ORANGE, ec=ORANGE, lw=LW,
+                 zorder=Z_NODE + 1))
+    if label:
+        ax.text(x, y, label, fontsize=13, ha="center", va="center", zorder=Z_NODE + 2)
+
 def label_bond(ax, x, y, txt, dy=0.26):
     ax.text(x, y + dy, txt, fontsize=13, color=BLUE, ha="center")
 
@@ -211,28 +225,63 @@ def fig_qr_sweep():
 
 
 def fig_norm():
-    """Inner product <psi|psi> as a two-row ladder; in canonical form the left part
-    collapses to identity up to the orthogonality center."""
-    fig, ax = new_ax(12.0, 4.4, (-0.6, 13.5), (-2.6, 2.6))
-    xs = [1.2 + i * 1.7 for i in range(6)]
-    yt, yb = 1.2, -1.2
+    """<psi|psi> for a canonical-form MPS, read left to right (three panels):
 
-    # top row (bra, conjugated) and bottom row (ket)
+      (1) the two-row ladder (bra over ket), tensors in canonical form:
+          left-orthogonal ▷, center ◆, right-orthogonal ◁.
+      ( = )
+      (2) the orthogonal tensors contract pairwise to identities (their rungs become
+          plain wires), leaving only the two center diamonds.
+      ( = )
+      (3) the two center diamonds contracted = ||A_center||^2.
+    """
+    fig, ax = new_ax(15.0, 4.2, (-0.8, 22.5), (-2.4, 2.6))
+    yt, yb = 1.0, -1.0
+    oc = 3                      # center index among 0..6
+    N = 7
+
+    def node(x, y, i):
+        if i < oc:
+            tri(ax, x, y, "left")     # left-orthogonal ▷
+        elif i > oc:
+            tri(ax, x, y, "right")    # right-orthogonal ◁
+        else:
+            diamond(ax, x, y)         # center ◆
+
+    # ---------- panel 1: full canonical ladder ----------
+    xs = [1.0 + i * 1.4 for i in range(N)]
     for y in (yt, yb):
-        bond(ax, xs[0] - 0.8, y, xs[0], y)
-        for i in range(len(xs) - 1):
-            bond(ax, xs[i], y, xs[i + 1], y)
-        bond(ax, xs[-1], y, xs[-1] + 0.8, y)
-    # close the left and right ends (the dummy bonds meet)
-    bond(ax, xs[0] - 0.8, yt, xs[0] - 0.8, yb)
-    bond(ax, xs[-1] + 0.8, yt, xs[-1] + 0.8, yb)
-    # vertical physical bonds connecting bra & ket
-    for x in xs:
-        bond(ax, x, yt, x, yb)
-        circle(ax, x, yt, r=0.26)
-        circle(ax, x, yb, r=0.26)
-    ax.text(xs[2], yt + 0.7, r"$\langle\psi|$", fontsize=14, ha="center", color=BLUE)
-    ax.text(xs[2], yb - 0.9, r"$|\psi\rangle$", fontsize=14, ha="center", color=BLUE)
+        bond(ax, xs[0] - 0.7, y, xs[-1] + 0.7, y)        # the horizontal rail
+    bond(ax, xs[0] - 0.7, yt, xs[0] - 0.7, yb)           # close left dummy
+    bond(ax, xs[-1] + 0.7, yt, xs[-1] + 0.7, yb)         # close right dummy
+    for i, x in enumerate(xs):
+        bond(ax, x, yt, x, yb)                            # vertical physical rung
+        node(x, yt, i); node(x, yb, i)
+    ax.text(xs[1], yt + 0.85, r"$\langle\psi|$", fontsize=14, ha="center", color=BLUE)
+    ax.text(xs[1], yb - 0.95, r"$|\psi\rangle$", fontsize=14, ha="center", color=BLUE)
+
+    ax.text(xs[-1] + 1.5, 0.0, "$=$", fontsize=22, ha="center", va="center")
+
+    # ---------- panel 2: orthogonal tensors -> identity wires, only center left ----------
+    x0 = xs[-1] + 2.6
+    cx = x0 + 1.2                                          # center diamonds x
+    # left identity loop (the collapsed left-orthogonal block): a wire that goes
+    # along the top, closes on the far left, and returns along the bottom.
+    bond(ax, x0, yt, cx, yt); bond(ax, x0, yb, cx, yb)
+    bond(ax, x0, yt, x0, yb)
+    # right identity loop
+    bond(ax, cx, yt, x0 + 2.4, yt); bond(ax, cx, yb, x0 + 2.4, yb)
+    bond(ax, x0 + 2.4, yt, x0 + 2.4, yb)
+    # the two center diamonds, contracted on the physical rung
+    bond(ax, cx, yt, cx, yb)
+    diamond(ax, cx, yt); diamond(ax, cx, yb)
+
+    ax.text(x0 + 3.1, 0.0, "$=$", fontsize=22, ha="center", va="center")
+
+    # ---------- panel 3: the scalar ||A_center||^2 ----------
+    ax.text(x0 + 4.7, 0.0, r"$\| A_{\mathrm{center}} \|^2$",
+            fontsize=15, ha="center", va="center")
+
     fig.savefig("norm.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
@@ -281,6 +330,59 @@ def fig_qr_svd():
     plt.close(fig)
 
 
+def fig_expectation():
+    """<psi|O_c|psi> for a canonical-form MPS with the operator O on the center site,
+    read left to right (two panels), mirroring norm.png:
+
+      (1) the two-row ladder with a local operator (square) inserted on the center
+          site's physical bond; tensors in canonical form (▷ ◆ ◁).
+      ( = )
+      (2) the orthogonal tensors collapse to identities, leaving only the two center
+          diamonds with the operator between them:  ◆ - O - ◆.
+    """
+    fig, ax = new_ax(15.0, 4.6, (-0.8, 22.5), (-2.6, 2.8))
+    yt, yb = 1.05, -1.05
+    oc = 3
+    N = 7
+
+    def node(x, y, i):
+        if i < oc:
+            tri(ax, x, y, "left")
+        elif i > oc:
+            tri(ax, x, y, "right")
+        else:
+            diamond(ax, x, y)
+
+    # ---------- panel 1: ladder with operator on the center physical bond ----------
+    xs = [1.0 + i * 1.4 for i in range(N)]
+    for y in (yt, yb):
+        bond(ax, xs[0] - 0.7, y, xs[-1] + 0.7, y)
+    bond(ax, xs[0] - 0.7, yt, xs[0] - 0.7, yb)
+    bond(ax, xs[-1] + 0.7, yt, xs[-1] + 0.7, yb)
+    for i, x in enumerate(xs):
+        bond(ax, x, yt, x, yb)
+        node(x, yt, i); node(x, yb, i)
+    # operator square on the center vertical rung (drawn last, covers the bond)
+    op_circle(ax, xs[oc], 0.0, label="$O$")
+    ax.text(xs[1], yt + 0.9, r"$\langle\psi|$", fontsize=14, ha="center", color=BLUE)
+    ax.text(xs[1], yb - 1.0, r"$|\psi\rangle$", fontsize=14, ha="center", color=BLUE)
+
+    ax.text(xs[-1] + 1.5, 0.0, "$=$", fontsize=22, ha="center", va="center")
+
+    # ---------- panel 2: collapsed to the center diamonds + operator ----------
+    x0 = xs[-1] + 2.6
+    cx = x0 + 1.2
+    bond(ax, x0, yt, cx, yt); bond(ax, x0, yb, cx, yb); bond(ax, x0, yt, x0, yb)   # left loop
+    bond(ax, cx, yt, x0 + 2.4, yt); bond(ax, cx, yb, x0 + 2.4, yb)
+    bond(ax, x0 + 2.4, yt, x0 + 2.4, yb)                                            # right loop
+    bond(ax, cx, yt, cx, yb)                                                        # center rung
+    diamond(ax, cx, yt); diamond(ax, cx, yb)
+    op_circle(ax, cx, 0.0, label="$O$")                                            # operator
+
+    fig.savefig("expectation.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     fig_gauge()
     fig_ortho()
@@ -288,4 +390,5 @@ if __name__ == "__main__":
     fig_qr_svd()
     fig_qr_sweep()
     fig_norm()
-    print("done: gauge, ortho, qr_svd, canonical, qr_sweep, norm")
+    fig_expectation()
+    print("done: gauge, ortho, qr_svd, canonical, qr_sweep, norm, expectation")
