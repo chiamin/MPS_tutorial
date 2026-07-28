@@ -1,49 +1,42 @@
-# MPS Tutorial (Julia)
+# MPS Tutorial
 
-A hands-on, from-scratch tutorial on **Matrix Product States (MPS)** as a series of Julia
-Jupyter notebooks.
+A hands-on, from-scratch tutorial on **Matrix Product States (MPS)**, as a series of Jupyter
+notebooks. It assumes comfort with linear algebra and no quantum background: each quantum
+concept is introduced first in the language of vectors and matrices, then given its physical
+interpretation.
 
-## Installation
+The same material is available in two languages — pick whichever you prefer:
 
-Each notebook is self-contained. You need [`IJulia`](https://github.com/JuliaLang/IJulia.jl)
-for the Jupyter kernel; install any package you need from a Julia REPL with, e.g.,
-`using Pkg; Pkg.add("...")`. Then open a chapter with `jupyter lab` and select
-the Julia kernel.
+| Edition | Folder |
+| --- | --- |
+| **Julia** | [`MPS/Julia/`](MPS/Julia/) |
+| **Python** | [`MPS/Python/`](MPS/Python/) |
 
-## Faster startup with a sysimage (optional)
+Each edition has its own `README.md` with installation instructions and a chapter list.
 
-Julia compiles code the first time it runs, so the first cell of a fresh session can take a
-while before anything happens — this is normal and only
-affects that first run. To skip it, you can bake the packages into a **sysimage** (a
-prebuilt snapshot of compiled code) so every session starts instantly:
+## Chapters
 
-```bash
-cd build_sysimage
-julia build_sysimage.jl
-```
+| Chapter | Topic |
+| --- | --- |
+| 0 | Introduction and references |
+| 1 | From quantum states to tensors |
+| 2 | Tensor decompositions: eigendecomposition, SVD, truncation |
+| 3 | Decomposing a tensor into an MPS |
+| 4 | Gauge freedom and canonical form |
+| 5 | Entanglement and bond dimension |
 
-Which packages are baked in, and where the sysimage is written, are set at the top of
-[`build_sysimage/build_sysimage.jl`](build_sysimage/build_sysimage.jl) — edit those settings
-before running.
+Later chapters (MPO, MPS operations, TEBD, DMRG) are planned.
 
-**Using it.** Register a Jupyter kernel that loads the sysimage (the build prints this
-command with the right paths filled in):
+## Conventions
 
-```julia
-using IJulia
-installkernel("Julia (mps_core)", "-J", "/path/to/mps_core.so")
-```
+Both editions share the same conventions:
 
-Then pick that kernel from the kernel menu when you open a notebook.
-
-## Tests
-
-```bash
-julia tests/run_all.jl
-```
-
-Runs the correctness checks and executes every notebook; should report **ALL TESTS PASSED**.
+- An MPS is a plain list of rank-3 tensors with legs `(left_bond, physical, right_bond)`,
+  with a dummy bond of dimension 1 at each end.
+- The **bond (virtual) dimension** is always written `D`, the **physical dimension** `d`.
+- Sites are numbered `1 … N` in the Julia edition and `0 … N-1` in the Python edition,
+  following each language's indexing convention.
 
 ---
 
-This tutorial was developed with [Claude](https://claude.ai).
+This tutorial was developed with [Claude AI](https://claude.ai).
